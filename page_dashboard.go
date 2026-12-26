@@ -18,13 +18,31 @@ func (a *App) dashboard(cx *core.Scope) []core.Node {
 				a.dashboardStatus(cx),
 				core.Dynamic(func(cx *core.Scope) core.Node {
 					order := dashOrder(a.settings.Get().DashOrder)
-					nodes := make([]core.Node, 0, len(order))
+					shown := make([]string, 0, len(order))
 					for _, name := range order {
-						card := name
-						nodes = append(nodes, core.Show{
-							When: func() bool { return a.dashboardCardShown(card) },
-							Then: func(cx *core.Scope) core.Node { return a.dashboardCard(cx, card) },
-						})
+						if a.dashboardCardShown(name) {
+							shown = append(shown, name)
+						}
+					}
+					if cx.Env().Window().Width >= 900 {
+						// On a wide window the cards flow two to a row, the way
+						// FlClash lays its dashboard out.
+						rows := make([]core.Node, 0, (len(shown)+1)/2)
+						for i := 0; i < len(shown); i += 2 {
+							if i+1 < len(shown) {
+								rows = append(rows, row(
+									dashCell(a.dashboardCard(cx, shown[i])),
+									dashCell(a.dashboardCard(cx, shown[i+1])),
+								))
+								continue
+							}
+							rows = append(rows, a.dashboardCard(cx, shown[i]))
+						}
+						return core.View{Style: core.Style{Gap: 14}, Children: rows}
+					}
+					nodes := make([]core.Node, 0, len(shown))
+					for _, name := range shown {
+						nodes = append(nodes, a.dashboardCard(cx, name))
 					}
 					return core.View{Style: core.Style{Gap: 14}, Children: nodes}
 				}),
@@ -33,6 +51,11 @@ func (a *App) dashboard(cx *core.Scope) []core.Node {
 			}}},
 		},
 	}
+}
+
+// dashCell lets a card share a row: an equal share that may shrink.
+func dashCell(node core.Node) core.Node {
+	return core.View{Style: core.Style{FlexGrow: 1, FlexBasis: core.Pct(0), MinWidth: core.Pt(0)}, Children: []core.Node{node}}
 }
 
 // dashboardCardShown reports whether the named card is switched on.
@@ -77,7 +100,13 @@ func (a *App) dashboardStatus(cx *core.Scope) core.Node {
 		}
 		return a.t("Stopped")
 	}
-	statusColor := func() core.Color {
+	statusFill := func() core.Color {
+		if a.running.Get() {
+			return tint(colors.Up(), 0.18)
+		}
+		return colors.Inset()
+	}
+	statusInk := func() core.Color {
 		if a.running.Get() {
 			return colors.Up()
 		}
@@ -92,21 +121,58 @@ func (a *App) dashboardStatus(cx *core.Scope) core.Node {
 		}
 		return a.t("Default")
 	}
-	// One toggle button that reads Start while stopped and Stop while running,
-	// the way FlClash's single switch does.
-	toggle := func() core.Node {
-		if a.running.Get() {
-			return ui.Button{
-				Text: a.t("Stop"), Label: a.t("Stop core"), Icon: lucide.Square,
-				Variant: ui.ButtonSecondary, Disabled: a.busy.Get,
-				TestID: "core-toggle", OnPress: a.toggleRunning,
+	// The single round action button, the way FlClash draws it: the accent
+	// circle holds a pause glyph while the core runs and a play glyph while
+	// it is stopped.
+	roundToggle := ui.IconButton{
+		Icon: func() *core.SVG {
+			if a.running.Get() {
+				return lucide.Pause()
 			}
+			return lucide.Play()
+		},
+		LabelFunc: func() string {
+			if a.running.Get() {
+				return a.t("Stop core")
+			}
+			return a.t("Start core")
+		},
+		Variant:  ui.IconButtonPrimary,
+		Size:     56,
+		IconSize: 24,
+		Disabled: a.busy.Get,
+		TestID:   "core-toggle",
+		OnPress:  a.toggleRunning,
+	}
+	// statusPill is the coloured chip beside the 状态 label.
+	statusPill := core.View{
+		StyleFunc: func() core.Style {
+			return core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 5,
+				Background: statusFill(), CornerRadius: 11, Padding: core.Symmetric(4, 10)}
+		},
+		Children: []core.Node{
+			core.View{StyleFunc: func() core.Style {
+				return core.Style{Width: core.Pt(6), Height: core.Pt(6), CornerRadius: 3, Background: statusInk()}
+			}},
+			core.Text{ContentFunc: statusText, StyleFunc: func() core.Style {
+				return core.Style{FontSize: 12, FontWeight: core.FontWeightSemibold, Color: statusInk()}
+			}},
+		},
+	}
+	// tag is one of the small inset chips under the node name.
+	tag := func(label func() string) core.Node {
+		return core.View{Style: core.Style{Background: colors.Inset(), CornerRadius: 6, Padding: core.Symmetric(2, 7)},
+			Children: []core.Node{core.Text{ContentFunc: label, StyleFunc: func() core.Style {
+				return core.Style{FontSize: 11, FontWeight: core.FontWeightMedium, Color: colors.Muted()}
+			}}}}
+	}
+	nodeType := func() string {
+		g := a.dashGroup()
+		p := a.proxies.Get()[g]
+		if np, ok := a.proxies.Get()[p.Now]; ok && np.Type != "" {
+			return np.Type
 		}
-		return ui.Button{
-			Text: a.t("Start"), Label: a.t("Start core"), Icon: lucide.Play,
-			Variant: ui.ButtonPrimary, Disabled: a.busy.Get,
-			TestID: "core-toggle", OnPress: a.toggleRunning,
-		}
+		return ""
 	}
 	// The group and node pickers, each on its own line so they fit a phone's
 	// width; hidden while the profile defines no groups.
@@ -163,46 +229,61 @@ func (a *App) dashboardStatus(cx *core.Scope) core.Node {
 	}
 	return card(cx,
 		row(
-			core.View{StyleFunc: func() core.Style {
-				return core.Style{Width: core.Pt(10), Height: core.Pt(10), CornerRadius: 5, Background: statusColor()}
+			core.View{Style: core.Style{FlexGrow: 1, Gap: 8}, Children: []core.Node{
+				row(
+					core.Text{Content: a.t("Status"), StyleFunc: func() core.Style {
+						return core.Style{FontSize: 13, FontWeight: core.FontWeightMedium, Color: colors.Muted()}
+					}},
+					statusPill,
+				),
+				core.Show{
+					When: func() bool { return a.activeNodeText() != "" },
+					Then: func(cx *core.Scope) core.Node {
+						return core.Text{TestID: "active-node", ContentFunc: a.activeNodeText, StyleFunc: func() core.Style {
+							return core.Style{FontSize: 24, FontWeight: core.FontWeightSemibold, Color: colors.Text()}
+						}}
+					},
+				},
+				core.Show{
+					When: func() bool { return a.activeNodeText() != "" },
+					Then: func(cx *core.Scope) core.Node {
+						return row(
+							tag(func() string { return a.dashGroup() }),
+							core.Show{When: func() bool { return nodeType() != "" }, Then: func(cx *core.Scope) core.Node {
+								return tag(nodeType)
+							}},
+						)
+					},
+				},
 			}},
-			core.Text{ContentFunc: statusText, StyleFunc: func() core.Style {
-				return core.Style{FontSize: 22, FontWeight: core.FontWeightSemibold, Color: colors.Text()}
-			}},
-			ui.Spacer{},
-			core.Dynamic(func(cx *core.Scope) core.Node { return toggle() }),
+			roundToggle,
 		),
+		row(
+			core.View{Style: core.Style{FlexGrow: 1, Gap: 2}, Children: []core.Node{
+				muted(cx, a.t("Profile")),
+				core.Text{TestID: "active-profile", ContentFunc: activeName, StyleFunc: func() core.Style {
+					return core.Style{FontSize: 13, FontWeight: core.FontWeightMedium, Color: colors.Text()}
+				}},
+			}},
+			core.View{Style: core.Style{FlexGrow: 1, Gap: 2}, Children: []core.Node{
+				muted(cx, a.t("Core")),
+				core.Text{ContentFunc: func() string {
+					if v := a.version.Get(); v != "" {
+						return "mihomo " + v
+					}
+					return "mihomo"
+				}, StyleFunc: func() core.Style {
+					return core.Style{FontSize: 13, FontWeight: core.FontWeightMedium, Color: colors.Text()}
+				}},
+			}},
+		),
+		pickers,
 		row(
 			ui.Button{Text: a.t("Restart core"), Label: a.t("Restart core"), Icon: lucide.RefreshCw, Size: ui.SizeSmall,
 				Variant: ui.ButtonSecondary, TestID: "quick-restart", OnPress: a.restartCore},
 			ui.Button{Text: a.t("Flush DNS cache"), Label: a.t("Flush DNS cache"), Icon: lucide.Zap, Size: ui.SizeSmall,
 				Variant: ui.ButtonSecondary, TestID: "quick-flush-dns", OnPress: a.flushDNS},
 			ui.Spacer{},
-		),
-		pickers,
-		core.Show{
-			When: func() bool { return a.activeNodeText() != "" },
-			Then: func(cx *core.Scope) core.Node {
-				return core.Text{TestID: "active-node", ContentFunc: a.activeNodeText, StyleFunc: func() core.Style {
-					return core.Style{FontSize: 12, Color: colors.Muted()}
-				}}
-			},
-		},
-		row(
-			core.Text{Content: a.t("Profile"), StyleFunc: func() core.Style {
-				return core.Style{Width: core.Pt(44), FontSize: 12, Color: colors.Muted()}
-			}},
-			core.Text{TestID: "active-profile", ContentFunc: activeName, StyleFunc: func() core.Style {
-				return core.Style{FlexGrow: 1, FontSize: 13, Color: colors.Text()}
-			}},
-			core.Text{ContentFunc: func() string {
-				if v := a.version.Get(); v != "" {
-					return "mihomo " + v
-				}
-				return ""
-			}, StyleFunc: func() core.Style {
-				return core.Style{FontSize: 12, Color: colors.Muted()}
-			}},
 		),
 	)
 }
@@ -261,18 +342,24 @@ func (a *App) dashboardTraffic(cx *core.Scope) core.Node {
 		sectionTitle(cx, a.t("Traffic")),
 		row(
 			core.View{Style: core.Style{FlexGrow: 1, Gap: 2}, Children: []core.Node{
-				muted(cx, a.t("Download")),
+				row(
+					ui.Icon(lucide.ArrowDown, 13, func() core.Color { return colors.Accent() }),
+					muted(cx, a.t("Download")),
+				),
 				core.Text{TestID: "down-speed", ContentFunc: func() string { return formatSpeed(a.traffic.Get().Down) },
 					StyleFunc: func() core.Style {
-						return core.Style{FontSize: 30, FontWeight: core.FontWeightBold, Color: colors.Down()}
+						return core.Style{FontSize: 30, FontWeight: core.FontWeightBold, Color: colors.Text()}
 					}},
 				mutedFunc(cx, func() string { return a.t("total ") + formatBytes(a.traffic.Get().DownTotal) }),
 			}},
 			core.View{Style: core.Style{FlexGrow: 1, Gap: 2}, Children: []core.Node{
-				muted(cx, a.t("Upload")),
+				row(
+					ui.Icon(lucide.ArrowUp, 13, func() core.Color { return colors.Accent() }),
+					muted(cx, a.t("Upload")),
+				),
 				core.Text{TestID: "up-speed", ContentFunc: func() string { return formatSpeed(a.traffic.Get().Up) },
 					StyleFunc: func() core.Style {
-						return core.Style{FontSize: 30, FontWeight: core.FontWeightBold, Color: colors.Up()}
+						return core.Style{FontSize: 30, FontWeight: core.FontWeightBold, Color: colors.Text()}
 					}},
 				mutedFunc(cx, func() string { return a.t("total ") + formatBytes(a.traffic.Get().UpTotal) }),
 			}},
@@ -283,8 +370,6 @@ func (a *App) dashboardTraffic(cx *core.Scope) core.Node {
 			Label:  a.t("Traffic history"),
 			Draw: func(d *core.Drawing, size core.Size) {
 				st := a.traffic.Get()
-				d.SetFillColor(colors.Inset())
-				d.BeginPath().RoundRect(0, 0, float32(size.Width), float32(size.Height), 8).Fill()
 				n := len(st.History)
 				if n < 2 {
 					return
@@ -318,8 +403,8 @@ func (a *App) dashboardTraffic(cx *core.Scope) core.Node {
 					}
 					d.Stroke()
 				}
-				line(func(p TrafficPoint) int64 { return p.Down }, colors.Down())
-				line(func(p TrafficPoint) int64 { return p.Up }, colors.Up())
+				line(func(p TrafficPoint) int64 { return p.Down }, colors.Accent())
+				line(func(p TrafficPoint) int64 { return p.Up }, tint(colors.Accent(), 0.5))
 				_ = base
 			},
 		},

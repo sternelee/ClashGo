@@ -11,10 +11,10 @@ import (
 )
 
 // cardRadius is the corner radius shared by the app's cards and rows.
-const cardRadius core.Points = 22
+const cardRadius core.Points = 16
 
-// card is a rounded surface card holding children: no border, a soft shadow
-// and generous padding, the grouped look the screens share.
+// card is a flat surface card holding children, FlClash's look: rounded 16,
+// no border, no shadow — the surface colour alone separates it from the page.
 func card(cx *core.Scope, children ...core.Node) core.Node {
 	colors := ui.ColorsOf(cx)
 	return core.View{
@@ -25,11 +25,6 @@ func card(cx *core.Scope, children ...core.Node) core.Node {
 				BorderCurve:  core.BorderCurveContinuous,
 				Padding:      core.All(16),
 				Gap:          12,
-				Shadows: []core.BoxShadow{{
-					Offset: core.Point{X: 0, Y: 2},
-					Blur:   10,
-					Color:  core.RGBA(0x000000, 0.05),
-				}},
 			}
 		},
 		Children: children,

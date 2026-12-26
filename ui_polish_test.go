@@ -12,9 +12,9 @@ import (
 	"github.com/nsgo-dev/nsgo/nsgotest"
 )
 
-// TestThemeSurfaces guards the grouped look the screens share: a quiet page
-// colour that differs from the cards' in both appearances, and the chosen
-// accent carried into both.
+// TestThemeSurfaces guards the FlClash palette the screens share: a page
+// colour that differs from the cards' in both appearances, the sampled dark
+// colours (#101010 page, #212121 cards) and the blue accent.
 func TestThemeSurfaces(t *testing.T) {
 	th := buildTheme("blue")
 	for name, p := range map[string]core.Palette{"light": th.Light, "dark": th.Dark} {
@@ -28,11 +28,14 @@ func TestThemeSurfaces(t *testing.T) {
 			t.Fatalf("%s: no hairline border colour", name)
 		}
 	}
-	if th.Light.Accent != core.RGB(0x007aff) {
-		t.Fatalf("light accent = %#x, want the blue preset", th.Light.Accent)
+	if th.Dark.Background != core.RGB(0x101010) || th.Dark.Surface != core.RGB(0x212121) {
+		t.Fatalf("dark surfaces = %#x / %#x, want FlClash's #101010 / #212121", th.Dark.Background, th.Dark.Surface)
 	}
-	if th.Radius != 20 {
-		t.Fatalf("radius = %v, want 20", th.Radius)
+	if th.Light.Accent != core.RGB(0x4284f7) {
+		t.Fatalf("light accent = %#x, want the FlClash blue preset", th.Light.Accent)
+	}
+	if th.Radius != 16 {
+		t.Fatalf("radius = %v, want 16", th.Radius)
 	}
 }
 
