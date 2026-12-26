@@ -231,6 +231,10 @@ type App struct {
 	shortcutsOpen    *core.Signal[bool]
 	settingsCategory *core.Signal[string]
 	settingsQuery    *core.Signal[string]
+	tsState          *core.Signal[string]
+	tsAuthURL        *core.Signal[string]
+	tsMu             sync.Mutex
+	tsLog            tailscaleLogState // the tsnet node as its log lines describe it
 }
 
 func newApp(cx *core.Scope) *App {
@@ -322,6 +326,8 @@ func newApp(cx *core.Scope) *App {
 		shortcutsOpen:    core.NewSignal(cx, false),
 		settingsCategory: core.NewSignal(cx, ""),
 		settingsQuery:    core.NewSignal(cx, ""),
+		tsState:          core.NewSignal(cx, ""),
+		tsAuthURL:        core.NewSignal(cx, ""),
 	}
 	if saved := readLogFile(dir); len(saved) > 0 {
 		a.logs.Set(saved)
@@ -509,6 +515,7 @@ func (a *App) applyActive() {
 		}
 		a.cx.Post(func() {
 			a.busy.Set(false)
+			a.resetTailscaleStatus()
 			if err != nil {
 				a.errText.Set(err.Error())
 				a.running.Set(false)
@@ -611,6 +618,7 @@ func (a *App) statsLoop(ctx context.Context) {
 func (a *App) logsLoop(ctx context.Context) {
 	for ctx.Err() == nil {
 		a.eng.WatchLogs(ctx, func(level, payload string) {
+			a.noteTailscaleLog(payload)
 			item := LogItem{Type: level, Payload: payload, At: time.Now().Format("15:04:05")}
 			select {
 			case a.logCh <- item:

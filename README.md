@@ -35,7 +35,7 @@ FlClash 的 NSGo 重写：一套 Go 代码同时跑桌面（macOS / Windows / Li
 - **Settings（`ui.Settings` 表面：8 个分类侧栏 / 窄屏标签 + 全局搜索 `settings-search`，跨分类匹配标题与描述）** — 混合端口、Allow LAN、IPv6、**开机自启（桌面）**、TUN（仅桌面）及细分项（协议栈 stack / auto-route / MTU / strict-route）、日志级别、测速 URL、**界面语言（English / 简体中文，切换后整壳重建）**、**DNS 覆盖**（启用 fake-IP + 自定义 nameserver，写入每个 profile 的 `dns` 段）+ **Sniffer** 嗅探开关、**NTP 覆盖**（启用 + 服务器）、主题（System/Light/Dark）、**强调色（蓝/绿/紫/橙/粉/红，重建 `core.Theme` 并 `SetTheme`）**、日志过滤、Proxy providers 与 **Rule providers** 刷新/更新、**订阅自动更新**（关闭/每小时/每 6 小时/每天）
 - **Maintenance** — 重启核心（重新应用当前 profile）、清空 DNS 缓存、清空 fake-IP 池、**DNS 查询**（记录类型可选 A/AAAA/CNAME/TXT/MX，向核心解析器查询并显示结果）、**配置预览**（显示合并后的实际运行 YAML，控制器密钥打码）、**出口 IP 检测**（经本地混合端口请求检测 URL，可自定义地址）、**服务可用性检测**（对可配置的 URL 列表经混合端口并发探测，显示状态与延迟）、**IP 信息查询**（经混合端口请求可配置的 IP 信息 JSON，如 `ip-api.com/json`，显示 IP/国家/城市/ISP/ASN 等字段）
 - **Backup** — 导出全部 profile + 设置为单个 JSON（系统保存对话框）；从备份文件恢复（系统文件选择器），恢复后自动重载设置并重新应用活跃 profile
-- **Tailscale（tsnet）** — Settings → Tailscale：开关、认证密钥、主机名、控制服务器（Headscale）、出口节点、接受子网路由、UDP、临时节点、通告标签、自动分流。启用后把 mihomo 的 `tailscale` 出站（`github.com/metacubex/tailscale/tsnet`，跑在 gvisor 用户态网络栈里）注入每个 profile：节点 `tsnet`、选择器分组 `Tailscale`（可切 `tsnet` 或 `DIRECT`），并前置 `DOMAIN-SUFFIX,ts.net`、`IP-CIDR,100.64.0.0/10`、`IP-CIDR6,fd7a:115c:a1e0::/48` 三条分流规则；开着 DNS 时再为 `+.ts.net` / `ts.net` 写入 `nameserver-policy: ts://tsnet`（MagicDNS）。tsnet 不需要系统 VPN 槽位，所以 Android 上 clash-go 占着 VPN 也能同时连 tailnet，不用再装 Tailscale App
+- **Tailscale（tsnet）** — Settings → Tailscale：开关、认证密钥、主机名、控制服务器（Headscale）、出口节点、接受子网路由、UDP、临时节点、通告标签、自动分流；**状态行**（`tailscale-status` / `tailscale-status-text`）从核心日志里读节点状态：`Off` → `Apply Tailscale to load the node` → `Not started yet…`（带「启动节点」按钮）→ `Starting the tsnet node…` → **`Waiting for login; open the link below`** 并显示登录链接（`tailscale-auth-url`）与「复制链接」→ `Connected to the tailnet`。tsnet 首次拨号才启动，所以「启动节点」按钮会触发一次延迟探测来拉起它。启用后把 mihomo 的 `tailscale` 出站（`github.com/metacubex/tailscale/tsnet`，跑在 gvisor 用户态网络栈里）注入每个 profile：节点 `tsnet`、选择器分组 `Tailscale`（可切 `tsnet` 或 `DIRECT`），并前置 `DOMAIN-SUFFIX,ts.net`、`IP-CIDR,100.64.0.0/10`、`IP-CIDR6,fd7a:115c:a1e0::/48` 三条分流规则；开着 DNS 时再为 `+.ts.net` / `ts.net` 写入 `nameserver-policy: ts://tsnet`（MagicDNS）。tsnet 不需要系统 VPN 槽位，所以 Android 上 clash-go 占着 VPN 也能同时连 tailnet，不用再装 Tailscale App
 
 ## 运行
 
@@ -69,6 +69,7 @@ nsgo build               # 按 nsgo.yaml 构建全部目标到 dist/
 - `internal/clash`：httptest 模拟控制器，覆盖全部 REST 端点与流式解码。
 - `engine_test.go`：真实内嵌 mihomo 启动、应用含 Selector 分组的 profile、切节点、切模式、延迟测试、配置合并、profile 存储；Tailscale 注入（`tsnet` 出站、`Tailscale` 分组、三条分网规则、`ts://tsnet` MagicDNS 策略、与 profile 重名时自动加后缀）以及内核能否加载该出站。
 - `ui_flow_test.go`：无窗口驱动整个 App —— 启动后核心 Running、切 Global 模式生效、Proxies 页选节点、通过对话框从本地 HTTP 服务器添加订阅并激活；Tailscale 设置页开关后代理页出现 `Tailscale` 分组与 `tsnet` 节点。
+- `tailscale_status_test.go`：把 tsnet 的日志行喂给 `tailscaleLogState.applyLog`，核对 starting → login（带链接）→ connected 的状态机，以及无关日志不改状态。
 - 需要 `with_gvisor` 的两个 Tailscale 测试在无该 tag 的 `go test ./...` 下自动跳过（用 `nsgo test` 或 `go test -tags with_gvisor ./...` 会真跑）。
 
 

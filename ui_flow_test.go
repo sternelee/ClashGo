@@ -1601,6 +1601,11 @@ func TestTailscaleSettings(t *testing.T) {
 	app.Find("id:settings-tailscale-hostname")
 	app.Press("id:settings-tailscale-apply")
 
+	// The node is loaded but not dialled yet: the status row says so and
+	// offers the Start button (tsnet only connects on its first dial).
+	app.WaitFor("text:Not started yet; start it to get a login link", 8*time.Second)
+	app.Find("id:tailscale-start")
+
 	app.Press("id:tab-proxies")
 	app.WaitFor("id:group-tab >> text:Tailscale", 8*time.Second)
 	app.Press("id:group-tab >> text:Tailscale")

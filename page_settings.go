@@ -666,6 +666,46 @@ func (a *App) tailscaleSettings(cx *core.Scope) []ui.SettingsItem {
 		})
 	}
 
+	// statusItem shows where the node stands: off, not loaded yet, starting,
+	// waiting for the login link (which it offers to copy), or connected.
+	statusItem := ui.SettingsItem{
+		ID: "tailscale-status", Title: a.t("Status"), Description: a.t("The embedded tsnet node's connection state"),
+		Content: core.Dynamic(func(cx *core.Scope) core.Node {
+			colors := ui.ColorsOf(cx)
+			phase := a.tsState.Get()
+			link := a.tsAuthURL.Get()
+			detail, tone := a.t("Off"), colors.Muted()
+			switch {
+			case !on():
+			case phase == "connected":
+				detail, tone = a.t("Connected to the tailnet"), colors.Up()
+			case phase == "login":
+				detail, tone = a.t("Waiting for login; open the link below"), colors.Warn()
+			case phase == "starting":
+				detail, tone = a.t("Starting the tsnet node…"), colors.Text()
+			case a.tailscaleNodeName() != "":
+				detail, tone = a.t("Not started yet; start it to get a login link"), colors.Muted()
+			default:
+				detail, tone = a.t("Apply Tailscale to load the node"), colors.Muted()
+			}
+			kids := []core.Node{
+				core.Text{Content: a.t("Status"), Style: core.Style{FontSize: 13, Color: colors.Muted()}},
+				core.Text{TestID: "tailscale-status-text", Content: detail, Style: core.Style{FontSize: 15, FontWeight: core.FontWeightSemibold, Color: tone}},
+			}
+			if link != "" {
+				kids = append(kids,
+					core.Text{TestID: "tailscale-auth-url", Content: link, Style: core.Style{FontSize: 12, Color: colors.Accent()}},
+					ui.Button{Text: a.t("Copy link"), Label: a.t("Copy the login link"), Icon: lucide.Copy, Size: ui.SizeSmall,
+						Variant: ui.ButtonSecondary, TestID: "tailscale-copy-link", OnPress: func() { a.cx.SetClipboard(link) }},
+				)
+			} else if on() && phase != "connected" && a.tailscaleNodeName() != "" {
+				kids = append(kids, ui.Button{Text: a.t("Start node"), Label: a.t("Start the tsnet node"), Icon: lucide.Play, Size: ui.SizeSmall,
+					Variant: ui.ButtonSecondary, TestID: "tailscale-start", OnPress: a.startTailscaleNode})
+			}
+			return core.View{Style: core.Style{Gap: 6}, Children: kids}
+		}),
+	}
+
 	return []ui.SettingsItem{
 		a.settingsItem("tailscale-enable", a.t("Enable Tailscale"),
 			a.t("Run a tsnet node inside the core, in userspace, so the tailnet works beside the system VPN"),
@@ -674,6 +714,7 @@ func (a *App) tailscaleSettings(cx *core.Scope) []ui.SettingsItem {
 				OnChange: func(v bool) { a.updateSettings(func(st *Settings) { st.TailscaleEnable = v }) },
 				TestID:   "settings-tailscale-enable",
 			}),
+		statusItem,
 		condInput("tailscale-auth-key", a.t("Auth key"),
 			a.t("tskey-auth-… from the admin console; leave empty to reuse the saved node"),
 			ui.Input{
