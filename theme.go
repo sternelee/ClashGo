@@ -32,8 +32,8 @@ func accentOf(name string) accentPreset {
 	return accentPresets[0]
 }
 
-// buildTheme returns the default theme with the chosen accent colour applied
-// to both appearances.
+// buildTheme returns the app's theme: a soft, grouped look in both
+// appearances, with the accent colour chosen in settings applied on top.
 func buildTheme(accent string) *core.Theme {
 	p := accentOf(accent)
 	t := core.DefaultTheme().Clone()
@@ -45,12 +45,62 @@ func buildTheme(accent string) *core.Theme {
 	t.Dark.Selection = core.RGBA(colorHex(p.Dark), 0.24)
 	t.Light.Focus = core.RGBA(colorHex(p.Light), 0.55)
 	t.Dark.Focus = core.RGBA(colorHex(p.Dark), 0.8)
+	applySurfaces(t)
 	return t
+}
+
+// applySurfaces gives the theme its grouped look, the one the app's screens
+// share: a quiet grey page under light cards, with hairline borders instead
+// of the default theme's dark outlines and larger, softer corners.
+func applySurfaces(t *core.Theme) {
+	t.Radius = 20
+
+	// Light: a cool grey page, near-white cards, ink-black text.
+	ink := core.RGB(0x14141a)
+	t.Light.Background = core.RGB(0xedeff3)
+	t.Light.Surface = core.RGB(0xfbfbfd)
+	t.Light.SurfaceHover = core.RGBA(0x000000, 0.05)
+	t.Light.SurfacePressed = core.RGBA(0x000000, 0.09)
+	t.Light.Border = core.RGBA(0x000000, 0.07)
+	t.Light.Text = ink
+	t.Light.TextMuted = core.RGBA(colorHex(ink), 0.54)
+	t.Light.SetColor("inset", core.RGB(0xf0f1f5))
+	t.Light.SetColor("raised", core.RGB(0xffffff))
+	t.Light.SetColor("field", core.RGB(0xf4f5f8))
+	t.Light.SetColor("fieldBorder", core.RGBA(0x000000, 0.06))
+	t.Light.SetColor("line", core.RGBA(0x000000, 0.06))
+	t.Light.SetColor("faint", core.RGBA(colorHex(ink), 0.38))
+	t.Light.SetColor("track", core.RGBA(colorHex(ink), 0.16))
+	t.Light.SetColor("knob", core.RGB(0xffffff))
+
+	// Dark: a near-black page, charcoal cards, warm off-white text.
+	mist := core.RGB(0xf2f2f6)
+	t.Dark.Background = core.RGB(0x0e0e11)
+	t.Dark.Surface = core.RGB(0x1b1b1f)
+	t.Dark.SurfaceHover = core.RGBA(0xffffff, 0.06)
+	t.Dark.SurfacePressed = core.RGBA(0xffffff, 0.11)
+	t.Dark.Border = core.RGBA(0xffffff, 0.09)
+	t.Dark.Text = mist
+	t.Dark.TextMuted = core.RGBA(colorHex(mist), 0.56)
+	t.Dark.SetColor("inset", core.RGB(0x25252a))
+	t.Dark.SetColor("raised", core.RGB(0x2c2c31))
+	t.Dark.SetColor("field", core.RGB(0x242428))
+	t.Dark.SetColor("fieldBorder", core.RGBA(0xffffff, 0.08))
+	t.Dark.SetColor("line", core.RGBA(0xffffff, 0.07))
+	t.Dark.SetColor("faint", core.RGBA(colorHex(mist), 0.4))
+	t.Dark.SetColor("track", core.RGBA(colorHex(mist), 0.2))
+	t.Dark.SetColor("knob", core.RGB(0xf5f5f7))
 }
 
 // colorHex extracts the 0xRRGGBB bits of a packed 0xRRGGBBAA colour.
 func colorHex(c core.Color) uint32 {
 	return uint32(c) >> 8
+}
+
+// tint returns the colour's hue at the given alpha, for the soft fills behind
+// selected rows and badges.
+func tint(c core.Color, alpha float32) core.Color {
+	return core.RGBA(colorHex(c), alpha)
 }
 
 // applyTheme gives the app the accent colour chosen in settings.

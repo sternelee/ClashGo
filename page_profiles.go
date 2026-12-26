@@ -18,49 +18,39 @@ func (a *App) profilesPage(cx *core.Scope) []core.Node {
 		core.Scroll{
 			Style: core.Style{FlexGrow: 1},
 			Children: []core.Node{core.View{Style: core.Style{Padding: core.All(16), Gap: 14, PaddingEnv: core.EnvAll(core.EnvSafeArea)}, Children: []core.Node{
-				row(
-					titleText(cx, a.t("Profiles")),
-					ui.Spacer{},
-					core.Show{
-						When: func() bool { return len(a.selectedProfiles.Get()) > 0 },
-						Then: func(cx *core.Scope) core.Node {
-							return row(
-								core.Text{TestID: "selected-count", ContentFunc: func() string {
-									return itoa(len(a.selectedProfiles.Get())) + a.t(" selected")
-								}, StyleFunc: func() core.Style {
-									return core.Style{FontSize: 12, Color: colors.Muted()}
-								}},
-								ui.IconButton{Icon: lucide.RefreshCw, Label: a.t("Update selected"), Variant: ui.IconButtonGhost,
-									Size: 28, TestID: "update-selected", OnPress: a.updateSelectedProfiles},
-								ui.IconButton{Icon: lucide.X, Label: a.t("Delete selected"), Variant: ui.IconButtonGhost,
-									Size: 28, Tint: func() core.Color { return colors.Danger() },
-									TestID: "delete-selected", OnPress: a.deleteSelectedProfiles},
-							)
-						},
+				core.Show{
+					When: func() bool { return len(a.selectedProfiles.Get()) > 0 },
+					Then: func(cx *core.Scope) core.Node {
+						return row(
+							core.Text{TestID: "selected-count", ContentFunc: func() string {
+								return itoa(len(a.selectedProfiles.Get())) + a.t(" selected")
+							}, StyleFunc: func() core.Style {
+								return core.Style{FontSize: 13, Color: colors.Muted()}
+							}},
+							ui.Spacer{},
+							ui.IconButton{Icon: lucide.RefreshCw, Label: a.t("Update selected"), Variant: ui.IconButtonGhost,
+								Size: 28, TestID: "update-selected", OnPress: a.updateSelectedProfiles},
+							ui.IconButton{Icon: lucide.X, Label: a.t("Delete selected"), Variant: ui.IconButtonGhost,
+								Size: 28, Tint: func() core.Color { return colors.Danger() },
+								TestID: "delete-selected", OnPress: a.deleteSelectedProfiles},
+						)
 					},
-				),
+				},
 				core.Show{
 					When: func() bool { return len(a.selectedProfiles.Get()) == 0 },
 					Then: func(cx *core.Scope) core.Node {
-						return core.Scroll{
-							Horizontal:    true,
-							HideIndicator: true,
-							Style:         core.Style{FlexShrink: core.NoShrink},
-							Children: []core.Node{
-								core.View{Style: core.Style{Direction: core.Row, Gap: 8, AlignItems: core.AlignCenter}, Children: []core.Node{
-									ui.Button{Text: a.t("New custom"), Label: a.t("New custom profile"), Icon: lucide.Plus, Size: ui.SizeSmall,
-										Variant: ui.ButtonSecondary, TestID: "add-custom", OnPress: a.addCustomProfile},
-									ui.Button{Text: a.t("Add file"), Label: a.t("Import file"), Icon: lucide.Upload, Size: ui.SizeSmall,
-										Variant: ui.ButtonSecondary, TestID: "import-file", OnPress: a.addProfileFromFile},
-									ui.Button{Text: a.t("Update all"), Label: a.t("Update all subscriptions"), Icon: lucide.RefreshCw, Size: ui.SizeSmall,
-										Variant: ui.ButtonSecondary, TestID: "update-all", OnPress: a.updateAllProfiles},
-									ui.Button{Text: a.t("Add URL"), Label: a.t("Add subscription URL"), Icon: lucide.Download, Size: ui.SizeSmall,
-										Variant: ui.ButtonPrimary, TestID: "open-add-url", OnPress: func() { a.adding.Set(true) }},
-									ui.IconButton{Icon: lucide.Files, Label: a.t("Import from clipboard"), Variant: ui.IconButtonGhost,
-										Size: 28, TestID: "import-clipboard", OnPress: a.importFromClipboard},
-								}},
-							},
-						}
+						return core.View{Style: core.Style{Direction: core.Row, Wrap: core.Wrap, Gap: 8, AlignItems: core.AlignCenter}, Children: []core.Node{
+							ui.Button{Text: a.t("New custom"), Label: a.t("New custom profile"), Icon: lucide.Plus, Size: ui.SizeSmall,
+								Variant: ui.ButtonSecondary, TestID: "add-custom", OnPress: a.addCustomProfile},
+							ui.Button{Text: a.t("Add file"), Label: a.t("Import file"), Icon: lucide.Upload, Size: ui.SizeSmall,
+								Variant: ui.ButtonSecondary, TestID: "import-file", OnPress: a.addProfileFromFile},
+							ui.Button{Text: a.t("Update all"), Label: a.t("Update all subscriptions"), Icon: lucide.RefreshCw, Size: ui.SizeSmall,
+								Variant: ui.ButtonSecondary, TestID: "update-all", OnPress: a.updateAllProfiles},
+							ui.Button{Text: a.t("Add URL"), Label: a.t("Add subscription URL"), Icon: lucide.Download, Size: ui.SizeSmall,
+								Variant: ui.ButtonPrimary, TestID: "open-add-url", OnPress: func() { a.adding.Set(true) }},
+							ui.IconButton{Icon: lucide.Files, Label: a.t("Import from clipboard"), Variant: ui.IconButtonGhost,
+								Size: 28, TestID: "import-clipboard", OnPress: a.importFromClipboard},
+						}}
 					},
 				},
 				a.errorBanner(cx),

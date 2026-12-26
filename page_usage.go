@@ -27,15 +27,17 @@ func (a *App) usagePage(cx *core.Scope) []core.Node {
 					ui.Button{Text: a.t("Clear history"), Label: a.t("Clear usage history"), Icon: lucide.X,
 						Size: ui.SizeSmall, Variant: ui.ButtonSecondary, TestID: "usage-clear", OnPress: a.clearUsage},
 				),
-				core.View{Style: core.Style{Direction: core.Row, Gap: 10}, Children: []core.Node{
-					usageStat(a, cx, a.t("Today"), func() DayUsage { d := a.todayUsage(); return d }, "usage-today"),
-					usageStat(a, cx, a.t("Last 7 days"), func() DayUsage {
-						return usageFromSum(a.usageLastDays(7))
-					}, "usage-week"),
-					usageStat(a, cx, a.t("Last 30 days"), func() DayUsage {
-						return usageFromSum(a.usageLastDays(30))
-					}, "usage-month"),
-				}},
+				card(cx,
+					core.View{Style: core.Style{Direction: core.Row, Gap: 10}, Children: []core.Node{
+						usageStat(a, cx, a.t("Today"), func() DayUsage { d := a.todayUsage(); return d }, "usage-today"),
+						usageStat(a, cx, a.t("Last 7 days"), func() DayUsage {
+							return usageFromSum(a.usageLastDays(7))
+						}, "usage-week"),
+						usageStat(a, cx, a.t("Last 30 days"), func() DayUsage {
+							return usageFromSum(a.usageLastDays(30))
+						}, "usage-month"),
+					}},
+				),
 				card(cx,
 					sectionTitle(cx, a.t("By day")),
 					core.Canvas{
@@ -215,7 +217,7 @@ func usageStat(a *App, cx *core.Scope, label string, value func() DayUsage, test
 		muted(cx, label),
 		core.Text{TestID: testID, ContentFunc: func() string { return formatBytes(value().Total()) },
 			StyleFunc: func() core.Style {
-				return core.Style{FontSize: 18, FontWeight: core.FontWeightSemibold, Color: colors.Text()}
+				return core.Style{FontSize: 22, FontWeight: core.FontWeightSemibold, Color: colors.Text()}
 			}},
 		mutedFunc(cx, func() string {
 			d := value()

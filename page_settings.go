@@ -27,6 +27,7 @@ func (a *App) settingsPage(cx *core.Scope) []core.Node {
 				Query:             a.settingsQuery,
 				Narrow:            func() bool { return cx.Env().Window().Width < 760 },
 				Title:             a.t("Settings"),
+				HideHeading:       true,
 				SearchLabel:       a.t("Search settings"),
 				SearchPlaceholder: a.t("Search settings"),
 				ResultsTitle:      a.t("Results"),

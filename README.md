@@ -72,6 +72,7 @@ nsgo build               # 按 nsgo.yaml 构建全部目标到 dist/
 ## UI/UX 与移动端适配
 
 - **响应式**：≥840pt 宽窗口为侧栏，窄窗口为底部 6 格标签栏；窄屏把 Dashboard 标签简写为「Home / 首页」避免截断（宽屏仍为 Dashboard）。
+- **设计语言**（参考 ArkClash / 鸿蒙的「分组卡片」风格，见 `theme.go` 的 `applySurfaces`）：页面是浅灰底（深色近黑），卡片纯白无边框、圆角 22 + 连续曲率 + 柔和投影；桌面端页头是 30pt 粗体大标题；选中的代理行用强调色淡底而非描边；卡片标题 13pt 次要色，关键数字（上下行速度 30pt、统计与用量 22pt）加粗放大；强调色（蓝/绿/紫/橙/粉/红）与明暗两套配色由 `buildTheme` 一起生成。`TestThemeSurfaces` 守住「页面色 ≠ 卡片色」这条底线。
 - **手机布局回归测试**（`ui_polish_test.go`）：Dashboard 分组/节点选择器在 390pt 内且分两行、Profile 卡片操作按钮换行后不越界、窄/宽标签文案正确。
 - **中文词条完整性测试** `TestAllTranslationKeys`：扫描所有 `a.t("…")` key，缺失中文翻译即失败（现覆盖全部 378 个 key）。
-- **原生截图**：`nsgo test -target macos -run TestTmpShot` 配合 `CLASH_GO_TAB=dashboard|proxies|…` 可直接启动到指定标签页并 `app.CapturePNG()` 截图。
+- **原生截图**（`ui_screenshots_test.go`）：`CLASH_GO_SHOT=1 nsgo test -target macos -run TestUIScreenshots` 会把六个标签页的 390×844 手机版和 1120×760 的宽屏仪表盘截到 `.nsgo/test/screenshots/macos/`；`CLASH_GO_SHOT_APPEARANCE=dark`、`CLASH_GO_SHOT_LANG=en` 可切换深色与英文。

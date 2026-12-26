@@ -8,8 +8,33 @@ import (
 	"testing"
 	"time"
 
+	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/nsgotest"
 )
+
+// TestThemeSurfaces guards the grouped look the screens share: a quiet page
+// colour that differs from the cards' in both appearances, and the chosen
+// accent carried into both.
+func TestThemeSurfaces(t *testing.T) {
+	th := buildTheme("blue")
+	for name, p := range map[string]core.Palette{"light": th.Light, "dark": th.Dark} {
+		if p.Background == p.Surface {
+			t.Fatalf("%s: page and card share one colour %#x", name, p.Background)
+		}
+		if p.Text == p.Background {
+			t.Fatalf("%s: text and page share one colour %#x", name, p.Text)
+		}
+		if p.Border == 0 {
+			t.Fatalf("%s: no hairline border colour", name)
+		}
+	}
+	if th.Light.Accent != core.RGB(0x007aff) {
+		t.Fatalf("light accent = %#x, want the blue preset", th.Light.Accent)
+	}
+	if th.Radius != 20 {
+		t.Fatalf("radius = %v, want 20", th.Radius)
+	}
+}
 
 // TestAllTranslationKeys guards the Chinese catalog: every a.t("...") key in
 // the app's source must have an entry in zhStrings.

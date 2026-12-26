@@ -10,18 +10,26 @@ import (
 	"github.com/nsgo-dev/nsgo/ui"
 )
 
-// card is a rounded surface card holding children.
+// cardRadius is the corner radius shared by the app's cards and rows.
+const cardRadius core.Points = 22
+
+// card is a rounded surface card holding children: no border, a soft shadow
+// and generous padding, the grouped look the screens share.
 func card(cx *core.Scope, children ...core.Node) core.Node {
 	colors := ui.ColorsOf(cx)
 	return core.View{
 		StyleFunc: func() core.Style {
 			return core.Style{
 				Background:   colors.Surface(),
-				CornerRadius: 12,
-				BorderWidth:  1,
-				BorderColor:  colors.Border(),
-				Padding:      core.All(14),
-				Gap:          10,
+				CornerRadius: cardRadius,
+				BorderCurve:  core.BorderCurveContinuous,
+				Padding:      core.All(16),
+				Gap:          12,
+				Shadows: []core.BoxShadow{{
+					Offset: core.Point{X: 0, Y: 2},
+					Blur:   10,
+					Color:  core.RGBA(0x000000, 0.05),
+				}},
 			}
 		},
 		Children: children,
@@ -33,7 +41,7 @@ func sectionTitle(cx *core.Scope, text string) core.Node {
 	colors := ui.ColorsOf(cx)
 	return core.Text{
 		Content: text,
-		Style:   core.Style{FontSize: 12, FontWeight: core.FontWeightSemibold, Color: colors.Muted(), TextTransform: core.TextTransformUppercase, Margin: core.Edges{Top: 4}},
+		Style:   core.Style{FontSize: 13, FontWeight: core.FontWeightMedium, Color: colors.Muted()},
 	}
 }
 

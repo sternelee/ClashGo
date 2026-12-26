@@ -68,16 +68,24 @@ func (a *App) shell(cx *core.Scope) core.Node {
 	}}
 }
 
-// page wraps content in a navigation page with a header, the app's own on
-// desktop and the system's on mobile.
+// page wraps content in a navigation page with a large bold title on desktop
+// and the platform's own header on mobile.
 func page(cx *core.Scope, title string, children []core.Node) core.Node {
 	colors := ui.ColorsOf(cx)
 	style := func() core.Style { return core.Style{FlexGrow: 1, Background: colors.Background()} }
-	return ui.NavPage(cx, core.Screen{
+	screen := core.Screen{
 		Title:     title,
 		StyleFunc: style,
 		Children:  children,
-	}, ui.NavHeader{Title: title})
+	}
+	if cx.Env().Desktop() {
+		screen.Header = core.View{
+			Style: core.Style{Padding: core.Edges{Top: 14, Bottom: 4, Left: 20, Right: 20}},
+			Children: []core.Node{core.Text{Content: title, Style: core.Style{
+				FontSize: 30, FontWeight: core.FontWeightBold, Color: colors.Text()}}},
+		}
+	}
+	return ui.NavPage(cx, screen, ui.NavHeader{Title: title})
 }
 
 func (a *App) applyAppearance() {

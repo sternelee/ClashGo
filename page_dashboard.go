@@ -166,7 +166,9 @@ func (a *App) dashboardStatus(cx *core.Scope) core.Node {
 			core.View{StyleFunc: func() core.Style {
 				return core.Style{Width: core.Pt(10), Height: core.Pt(10), CornerRadius: 5, Background: statusColor()}
 			}},
-			titleFunc(cx, statusText),
+			core.Text{ContentFunc: statusText, StyleFunc: func() core.Style {
+				return core.Style{FontSize: 22, FontWeight: core.FontWeightSemibold, Color: colors.Text()}
+			}},
 			ui.Spacer{},
 			core.Dynamic(func(cx *core.Scope) core.Node { return toggle() }),
 		),
@@ -262,7 +264,7 @@ func (a *App) dashboardTraffic(cx *core.Scope) core.Node {
 				muted(cx, a.t("Download")),
 				core.Text{TestID: "down-speed", ContentFunc: func() string { return formatSpeed(a.traffic.Get().Down) },
 					StyleFunc: func() core.Style {
-						return core.Style{FontSize: 22, FontWeight: core.FontWeightSemibold, Color: colors.Down()}
+						return core.Style{FontSize: 30, FontWeight: core.FontWeightBold, Color: colors.Down()}
 					}},
 				mutedFunc(cx, func() string { return a.t("total ") + formatBytes(a.traffic.Get().DownTotal) }),
 			}},
@@ -270,7 +272,7 @@ func (a *App) dashboardTraffic(cx *core.Scope) core.Node {
 				muted(cx, a.t("Upload")),
 				core.Text{TestID: "up-speed", ContentFunc: func() string { return formatSpeed(a.traffic.Get().Up) },
 					StyleFunc: func() core.Style {
-						return core.Style{FontSize: 22, FontWeight: core.FontWeightSemibold, Color: colors.Up()}
+						return core.Style{FontSize: 30, FontWeight: core.FontWeightBold, Color: colors.Up()}
 					}},
 				mutedFunc(cx, func() string { return a.t("total ") + formatBytes(a.traffic.Get().UpTotal) }),
 			}},
@@ -381,7 +383,7 @@ func (a *App) dashboardStats(cx *core.Scope) core.Node {
 			muted(cx, label),
 			core.Text{TestID: testID, ContentFunc: value,
 				StyleFunc: func() core.Style {
-					return core.Style{FontSize: 20, FontWeight: core.FontWeightSemibold, Color: colors.Text()}
+					return core.Style{FontSize: 22, FontWeight: core.FontWeightSemibold, Color: colors.Text()}
 				}},
 		}}
 	}
