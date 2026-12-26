@@ -2,9 +2,11 @@ package main
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/metacubex/mihomo/constant/features"
 	"github.com/metacubex/mihomo/tunnel/statistic"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/nsgotest"
@@ -410,4 +412,97 @@ func TestSampleStatsContinuesAcrossApply(t *testing.T) {
 	if after.Memory == 0 {
 		t.Log("memory reported 0")
 	}
+}
+
+// TestMergeConfigTailscale checks the tsnet outbound, its selector group, the
+// tailnet rules and the MagicDNS nameserver policy written when Tailscale is on.
+func TestMergeConfigTailscale(t *testing.T) {
+	profileYAML := []byte("mode: rule\nrules:\n  - DOMAIN-SUFFIX,example.com,DIRECT\n  - MATCH,DIRECT\n")
+	out, err := engine.MergeConfig(profileYAML, engine.Options{
+		MixedPort: 7891, Mode: "rule", DNSEnable: true, DNSServers: "223.5.5.5",
+		TailscaleEnable: true, TailscaleHostname: "phone", TailscaleAuthKey: "tskey-auth-abc",
+		TailscaleExitNode: "100.64.0.5", TailscaleAcceptRoutes: true, TailscaleUDP: true,
+		TailscaleTags: "tag:server, tag:proxy", TailscaleRoute: true,
+	}, "127.0.0.1:9999", "s")
+	if err != nil {
+		t.Fatalf("merge: %v", err)
+	}
+	s := string(out)
+	for _, want := range []string{
+		"type: tailscale", "name: tsnet", "hostname: phone", "auth-key: tskey-auth-abc",
+		"exit-node: 100.64.0.5", "accept-routes: true", "udp: true", "state-dir: tailscale",
+		"tag:server", "tag:proxy", "name: Tailscale", "- tsnet",
+		"DOMAIN-SUFFIX,ts.net,Tailscale",
+		"IP-CIDR,100.64.0.0/10,Tailscale,no-resolve",
+		"IP-CIDR6,fd7a:115c:a1e0::/48,Tailscale,no-resolve",
+		"ts://tsnet",
+	} {
+		if !contains(s, want) {
+			t.Errorf("tailscale merged config missing %q:\n%s", want, s)
+		}
+	}
+	if strings.Index(s, "DOMAIN-SUFFIX,ts.net,Tailscale") > strings.Index(s, "DOMAIN-SUFFIX,example.com,DIRECT") {
+		t.Errorf("tailnet rules must come before the profile's:\n%s", s)
+	}
+
+	off, err := engine.MergeConfig(profileYAML, engine.Options{MixedPort: 7891, Mode: "rule"}, "127.0.0.1:9999", "s")
+	if err != nil {
+		t.Fatalf("merge off: %v", err)
+	}
+	if contains(string(off), "tsnet") || contains(string(off), "tailscale") || contains(string(off), "ts.net") {
+		t.Errorf("tailscale written while off:\n%s", off)
+	}
+}
+
+// TestMergeConfigTailscaleNames checks injected names never collide with the
+// profile's own proxies and groups, and that the rules follow the new names.
+func TestMergeConfigTailscaleNames(t *testing.T) {
+	profileYAML := []byte("mode: rule\nproxies:\n  - {name: tsnet, type: socks5, server: 127.0.0.1, port: 1080}\nproxy-groups:\n  - {name: Tailscale, type: select, proxies: [tsnet, DIRECT]}\nrules:\n  - MATCH,Tailscale\n")
+	out, err := engine.MergeConfig(profileYAML, engine.Options{
+		MixedPort: 7891, Mode: "rule", TailscaleEnable: true, TailscaleRoute: true, TailscaleUDP: true,
+	}, "127.0.0.1:9999", "s")
+	if err != nil {
+		t.Fatalf("merge: %v", err)
+	}
+	s := string(out)
+	for _, want := range []string{"name: tsnet-2", "name: Tailscale-2", "DOMAIN-SUFFIX,ts.net,Tailscale-2"} {
+		if !contains(s, want) {
+			t.Errorf("colliding names not renamed, missing %q:\n%s", want, s)
+		}
+	}
+}
+
+// TestEmbeddedCoreTailscale applies a config with the tsnet outbound and checks
+// the controller lists the node and the selector group that carries it.
+func TestEmbeddedCoreTailscale(t *testing.T) {
+	if !features.WithGVisor {
+		t.Skip("tailscale outbound needs the with_gvisor build tag (nsgo.yaml sets it)")
+	}
+	eng := engine.New(t.TempDir())
+	t.Cleanup(eng.Shutdown)
+	opts := engine.Options{
+		MixedPort: 17996, Mode: "rule", LogLevel: "info",
+		TailscaleEnable: true, TailscaleHostname: "clash-go-test", TailscaleUDP: true, TailscaleRoute: true,
+	}
+	if err := eng.Apply([]byte("mode: rule\nrules:\n  - MATCH,DIRECT\n"), "p", opts); err != nil {
+		t.Fatalf("apply: %v", err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	proxies, err := eng.Client().Proxies(ctx)
+	if err != nil {
+		t.Fatalf("proxies: %v", err)
+	}
+	node, ok := proxies["tsnet"]
+	if !ok {
+		t.Fatalf("tsnet node missing from %d proxies", len(proxies))
+	}
+	if node.Type != "Tailscale" {
+		t.Fatalf("tsnet type = %q, want Tailscale", node.Type)
+	}
+	grp, ok := proxies["Tailscale"]
+	if !ok || grp.Type != "Selector" || grp.Now != "tsnet" {
+		t.Fatalf("Tailscale group = %+v (ok=%v)", grp, ok)
+	}
+	_ = eng.Stop()
 }

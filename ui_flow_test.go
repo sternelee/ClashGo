@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/metacubex/mihomo/constant/features"
 	"github.com/metacubex/mihomo/tunnel/statistic"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/nsgotest"
@@ -1579,4 +1580,29 @@ func TestAutoTestSetting(t *testing.T) {
 	if !strings.Contains(string(data), `"autoTestMinutes": 15`) {
 		t.Fatalf("autoTestMinutes not persisted: %s", data)
 	}
+}
+
+// TestTailscaleSettings turns Tailscale on in settings, applies it, and checks
+// the tsnet node and its selector group reach the Proxies page.
+func TestTailscaleSettings(t *testing.T) {
+	if !features.WithGVisor {
+		t.Skip("tailscale outbound needs the with_gvisor build tag (nsgo.yaml sets it)")
+	}
+	setupHome(t)
+	app := nsgotest.Start(t, Root)
+	app.WaitFor("text:Running", 5*time.Second)
+
+	app.Press("id:tab-settings")
+	app.WaitFor("id:settings-search", 3*time.Second)
+	app.Type("id:settings-search", "tailscale")
+	app.WaitFor("id:settings-tailscale-enable", 3*time.Second)
+	app.Press("id:settings-tailscale-enable")
+	app.WaitFor("id:settings-tailscale-auth-key", 3*time.Second)
+	app.Find("id:settings-tailscale-hostname")
+	app.Press("id:settings-tailscale-apply")
+
+	app.Press("id:tab-proxies")
+	app.WaitFor("id:group-tab >> text:Tailscale", 8*time.Second)
+	app.Press("id:group-tab >> text:Tailscale")
+	app.WaitFor("id:proxy-tsnet", 5*time.Second)
 }

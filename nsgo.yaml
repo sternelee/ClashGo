@@ -26,6 +26,9 @@ build:
   # true opens the output directory after building.
   open: false
   targets: [macos_arm64, windows_x64, ios_simulator, android_arm64]
+  # with_gvisor compiles mihomo's gvisor netstack outbounds in, which is what
+  # the tailscale (tsnet) outbound is built on.
+  tags: [with_gvisor]
 
 licenses:
   unknown: warn

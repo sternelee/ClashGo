@@ -67,6 +67,19 @@ type Settings struct {
 	IPInfoURL         string `json:"ipInfoUrl"`
 	AutoUpdateChecks  bool   `json:"autoUpdateChecks"`
 	UpdateChannel     string `json:"updateChannel"`
+
+	// Tailscale runs a tsnet node in userspace inside the core, so a tailnet
+	// can be reached while the app holds the system's only VPN slot.
+	TailscaleEnable       bool   `json:"tailscaleEnable"`
+	TailscaleAuthKey      string `json:"tailscaleAuthKey"`
+	TailscaleHostname     string `json:"tailscaleHostname"`
+	TailscaleControlURL   string `json:"tailscaleControlUrl"`
+	TailscaleExitNode     string `json:"tailscaleExitNode"`
+	TailscaleAcceptRoutes bool   `json:"tailscaleAcceptRoutes"`
+	TailscaleUDP          bool   `json:"tailscaleUdp"`
+	TailscaleEphemeral    bool   `json:"tailscaleEphemeral"`
+	TailscaleTags         string `json:"tailscaleTags"`
+	TailscaleRoute        bool   `json:"tailscaleRoute"`
 }
 
 func defaultSettings() Settings {
@@ -84,6 +97,7 @@ func defaultSettings() Settings {
 		ServiceCheckURLs: "https://www.gstatic.com/generate_204, https://www.cloudflare.com/cdn-cgi/trace, https://github.com",
 		ShowModeCard:     true, ShowTrafficCard: true, ShowMemoryCard: true, ShowOverviewCard: true,
 		DashOrder: "mode,traffic,memory,overview", IPInfoURL: "http://ip-api.com/json", AutoUpdateChecks: true,
+		TailscaleHostname: "clash-go", TailscaleUDP: true, TailscaleRoute: true,
 	}
 }
 
@@ -94,6 +108,10 @@ func (s Settings) options() engine.Options {
 		DNSEnhancedMode: s.DNSEnhancedMode, DNSFallback: s.DNSFallback, DNSFakeIPFilter: s.DNSFakeIPFilter, DNSRespectRules: s.DNSRespectRules,
 		TUNStack: s.TUNStack, TUNAutoRoute: s.TUNAutoRoute, TUNMTU: s.TUNMTU, TUNStrictRoute: s.TUNStrictRoute,
 		NTPEnable: s.NTPEnable, NTPServer: s.NTPServer, SnifferEnable: s.SnifferEnable,
+		TailscaleEnable: s.TailscaleEnable, TailscaleAuthKey: s.TailscaleAuthKey, TailscaleHostname: s.TailscaleHostname,
+		TailscaleControlURL: s.TailscaleControlURL, TailscaleExitNode: s.TailscaleExitNode,
+		TailscaleAcceptRoutes: s.TailscaleAcceptRoutes, TailscaleUDP: s.TailscaleUDP,
+		TailscaleEphemeral: s.TailscaleEphemeral, TailscaleTags: s.TailscaleTags, TailscaleRoute: s.TailscaleRoute,
 	}
 }
 
@@ -348,6 +366,13 @@ func (a *App) loadSettings() Settings {
 			if _, ok := raw["autoUpdateChecks"]; !ok {
 				s.AutoUpdateChecks = true
 			}
+			// A settings file from before Tailscale existed takes its defaults.
+			if _, ok := raw["tailscaleUdp"]; !ok {
+				s.TailscaleUDP = true
+			}
+			if _, ok := raw["tailscaleRoute"]; !ok {
+				s.TailscaleRoute = true
+			}
 		}
 		if !s.ShowModeCard && !s.ShowTrafficCard && !s.ShowMemoryCard && !s.ShowOverviewCard {
 			// A settings file from before these fields existed: show all cards.
@@ -406,6 +431,9 @@ func (a *App) loadSettings() Settings {
 		}
 		if s.ServiceCheckURLs == "" {
 			s.ServiceCheckURLs = defaultSettings().ServiceCheckURLs
+		}
+		if s.TailscaleHostname == "" {
+			s.TailscaleHostname = "clash-go"
 		}
 	}
 	return s

@@ -45,6 +45,19 @@ type Options struct {
 	NTPEnable       bool
 	NTPServer       string
 	SnifferEnable   bool
+
+	// Tailscale runs a tsnet node in userspace, inside the core, so a tailnet
+	// works next to the VPN the app already holds.
+	TailscaleEnable       bool
+	TailscaleAuthKey      string
+	TailscaleHostname     string
+	TailscaleControlURL   string // headscale, or empty for Tailscale's own
+	TailscaleExitNode     string
+	TailscaleAcceptRoutes bool
+	TailscaleUDP          bool
+	TailscaleEphemeral    bool
+	TailscaleTags         string // comma-separated advertise tags
+	TailscaleRoute        bool   // send tailnet addresses and ts.net through it
 }
 
 // DefaultOptions returns the settings a fresh install runs with.

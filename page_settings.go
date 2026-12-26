@@ -607,6 +607,9 @@ func (a *App) settingsCategories(cx *core.Scope) []ui.SettingsCategory {
 			}}},
 	}
 
+	// --- Tailscale ---
+	tailscaleItems := a.tailscaleSettings(cx)
+
 	return []ui.SettingsCategory{
 		{ID: "general", Title: a.t("General"), Icon: lucide.Settings, Section: a.t("Settings"), Groups: []ui.SettingsGroup{
 			{ID: "network", Title: a.t("Network"), Items: network},
@@ -620,6 +623,9 @@ func (a *App) settingsCategories(cx *core.Scope) []ui.SettingsCategory {
 		}},
 		{ID: "appearance", Title: a.t("Appearance"), Icon: lucide.Sun, Section: a.t("Settings"), Groups: []ui.SettingsGroup{
 			{ID: "appearance", Title: a.t("Appearance"), Items: appearanceItems},
+		}},
+		{ID: "tailscale", Title: a.t("Tailscale"), Icon: lucide.Waypoints, Section: a.t("Settings"), Groups: []ui.SettingsGroup{
+			{ID: "tailscale", Title: a.t("Tailscale"), Items: tailscaleItems},
 		}},
 		{ID: "maintenance", Title: a.t("Maintenance"), Icon: lucide.Terminal, Section: a.t("Settings"), Groups: []ui.SettingsGroup{
 			{ID: "core", Title: a.t("Core"), Items: maintenanceItems[:4]},
@@ -638,6 +644,88 @@ func (a *App) settingsCategories(cx *core.Scope) []ui.SettingsCategory {
 		{ID: "about", Title: a.t("About"), Icon: lucide.Info, Section: a.t("Settings"), Groups: []ui.SettingsGroup{
 			{ID: "about", Title: a.t("About"), Items: aboutItems},
 		}},
+	}
+}
+
+// tailscaleSettings builds the Tailscale category: the tsnet node that joins
+// the tailnet in userspace inside the core, beside the system VPN.
+func (a *App) tailscaleSettings(cx *core.Scope) []ui.SettingsItem {
+	s := func() Settings { return a.settings.Get() }
+	on := func() bool { return s().TailscaleEnable }
+
+	condInput := func(id, title, detail string, input ui.Input) ui.SettingsItem {
+		return a.settingsConditional(id, title, detail, on, ui.FormRow{
+			Title: title, Detail: detail,
+			Below: core.View{Style: core.Style{Padding: core.Symmetric(0, 12)}, Children: []core.Node{input}},
+		})
+	}
+	condSwitch := func(id, title, detail string, checked func() bool, onChange func(bool)) ui.SettingsItem {
+		return a.settingsConditional(id, title, detail, on, ui.FormRow{
+			Title: title, Detail: detail,
+			Control: ui.Switch{Label: title, Checked: checked, OnChange: onChange, TestID: "settings-" + id},
+		})
+	}
+
+	return []ui.SettingsItem{
+		a.settingsItem("tailscale-enable", a.t("Enable Tailscale"),
+			a.t("Run a tsnet node inside the core, in userspace, so the tailnet works beside the system VPN"),
+			ui.Switch{
+				Label: "Enable Tailscale", Checked: on,
+				OnChange: func(v bool) { a.updateSettings(func(st *Settings) { st.TailscaleEnable = v }) },
+				TestID:   "settings-tailscale-enable",
+			}),
+		condInput("tailscale-auth-key", a.t("Auth key"),
+			a.t("tskey-auth-… from the admin console; leave empty to reuse the saved node"),
+			ui.Input{
+				Value:    func() string { return s().TailscaleAuthKey },
+				OnChange: func(v string) { a.updateSettings(func(st *Settings) { st.TailscaleAuthKey = v }) },
+				Masked:   true, Placeholder: "tskey-auth-…", TestID: "settings-tailscale-auth-key",
+			}),
+		condInput("tailscale-hostname", a.t("Hostname"), a.t("The node's name on the tailnet"),
+			ui.Input{
+				Value:       func() string { return s().TailscaleHostname },
+				OnChange:    func(v string) { a.updateSettings(func(st *Settings) { st.TailscaleHostname = v }) },
+				Placeholder: "clash-go", TestID: "settings-tailscale-hostname",
+			}),
+		condInput("tailscale-control-url", a.t("Control server"),
+			a.t("A Headscale URL; leave empty for Tailscale's own control plane"),
+			ui.Input{
+				Value:       func() string { return s().TailscaleControlURL },
+				OnChange:    func(v string) { a.updateSettings(func(st *Settings) { st.TailscaleControlURL = v }) },
+				Placeholder: "https://controlplane.tailscale.com", TestID: "settings-tailscale-control-url",
+			}),
+		condInput("tailscale-exit-node", a.t("Exit node"),
+			a.t("Route tailnet traffic through this exit node: its address, or auto:any"),
+			ui.Input{
+				Value:       func() string { return s().TailscaleExitNode },
+				OnChange:    func(v string) { a.updateSettings(func(st *Settings) { st.TailscaleExitNode = v }) },
+				Placeholder: "100.x.y.z", TestID: "settings-tailscale-exit-node",
+			}),
+		condSwitch("tailscale-accept-routes", a.t("Accept subnet routes"),
+			a.t("Accept the subnet routes other nodes advertise"),
+			func() bool { return s().TailscaleAcceptRoutes },
+			func(v bool) { a.updateSettings(func(st *Settings) { st.TailscaleAcceptRoutes = v }) }),
+		condSwitch("tailscale-udp", a.t("UDP"),
+			a.t("Carry UDP through the tsnet node"),
+			func() bool { return s().TailscaleUDP },
+			func(v bool) { a.updateSettings(func(st *Settings) { st.TailscaleUDP = v }) }),
+		condSwitch("tailscale-ephemeral", a.t("Ephemeral"),
+			a.t("The node leaves the tailnet when the core stops"),
+			func() bool { return s().TailscaleEphemeral },
+			func(v bool) { a.updateSettings(func(st *Settings) { st.TailscaleEphemeral = v }) }),
+		condInput("tailscale-tags", a.t("Advertise tags"),
+			a.t("Comma-separated tags (tag:server) for ACLs; needs an auth key"),
+			ui.Input{
+				Value:       func() string { return s().TailscaleTags },
+				OnChange:    func(v string) { a.updateSettings(func(st *Settings) { st.TailscaleTags = v }) },
+				Placeholder: "tag:server", TestID: "settings-tailscale-tags",
+			}),
+		condSwitch("tailscale-route", a.t("Route tailnet traffic"),
+			a.t("Send 100.64.0.0/10, fd7a:115c:a1e0::/48 and ts.net through the Tailscale group"),
+			func() bool { return s().TailscaleRoute },
+			func(v bool) { a.updateSettings(func(st *Settings) { st.TailscaleRoute = v }) }),
+		a.settingsPress("tailscale-apply", a.t("Apply Tailscale"), a.t("Restart the core to connect the tsnet node"),
+			a.applySettings, "settings-tailscale-apply"),
 	}
 }
 

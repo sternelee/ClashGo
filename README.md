@@ -35,6 +35,7 @@ FlClash 的 NSGo 重写：一套 Go 代码同时跑桌面（macOS / Windows / Li
 - **Settings（`ui.Settings` 表面：8 个分类侧栏 / 窄屏标签 + 全局搜索 `settings-search`，跨分类匹配标题与描述）** — 混合端口、Allow LAN、IPv6、**开机自启（桌面）**、TUN（仅桌面）及细分项（协议栈 stack / auto-route / MTU / strict-route）、日志级别、测速 URL、**界面语言（English / 简体中文，切换后整壳重建）**、**DNS 覆盖**（启用 fake-IP + 自定义 nameserver，写入每个 profile 的 `dns` 段）+ **Sniffer** 嗅探开关、**NTP 覆盖**（启用 + 服务器）、主题（System/Light/Dark）、**强调色（蓝/绿/紫/橙/粉/红，重建 `core.Theme` 并 `SetTheme`）**、日志过滤、Proxy providers 与 **Rule providers** 刷新/更新、**订阅自动更新**（关闭/每小时/每 6 小时/每天）
 - **Maintenance** — 重启核心（重新应用当前 profile）、清空 DNS 缓存、清空 fake-IP 池、**DNS 查询**（记录类型可选 A/AAAA/CNAME/TXT/MX，向核心解析器查询并显示结果）、**配置预览**（显示合并后的实际运行 YAML，控制器密钥打码）、**出口 IP 检测**（经本地混合端口请求检测 URL，可自定义地址）、**服务可用性检测**（对可配置的 URL 列表经混合端口并发探测，显示状态与延迟）、**IP 信息查询**（经混合端口请求可配置的 IP 信息 JSON，如 `ip-api.com/json`，显示 IP/国家/城市/ISP/ASN 等字段）
 - **Backup** — 导出全部 profile + 设置为单个 JSON（系统保存对话框）；从备份文件恢复（系统文件选择器），恢复后自动重载设置并重新应用活跃 profile
+- **Tailscale（tsnet）** — Settings → Tailscale：开关、认证密钥、主机名、控制服务器（Headscale）、出口节点、接受子网路由、UDP、临时节点、通告标签、自动分流。启用后把 mihomo 的 `tailscale` 出站（`github.com/metacubex/tailscale/tsnet`，跑在 gvisor 用户态网络栈里）注入每个 profile：节点 `tsnet`、选择器分组 `Tailscale`（可切 `tsnet` 或 `DIRECT`），并前置 `DOMAIN-SUFFIX,ts.net`、`IP-CIDR,100.64.0.0/10`、`IP-CIDR6,fd7a:115c:a1e0::/48` 三条分流规则；开着 DNS 时再为 `+.ts.net` / `ts.net` 写入 `nameserver-policy: ts://tsnet`（MagicDNS）。tsnet 不需要系统 VPN 槽位，所以 Android 上 clash-go 占着 VPN 也能同时连 tailnet，不用再装 Tailscale App
 
 ## 运行
 
@@ -46,7 +47,7 @@ nsgo dev                 # 桌面热重载
 nsgo build               # 按 nsgo.yaml 构建全部目标到 dist/
 ```
 
-`nsgo.yaml` 配置的构建目标：`macos_arm64`、`windows_x64`、`ios_simulator`、`android_arm64`。
+`nsgo.yaml` 配置的构建目标：`macos_arm64`、`windows_x64`、`ios_simulator`、`android_arm64`。`build.tags` 带 `with_gvisor`，用来编进 mihomo 的 gvisor 出站（Tailscale/tsnet 依赖它）。
 
 ## 自动更新配置
 
@@ -58,15 +59,17 @@ nsgo build               # 按 nsgo.yaml 构建全部目标到 dist/
 - **Web 目标**：mihomo 依赖 Unix 系统调用，无法编译到 js/wasm，因此未列入构建目标。
 - **移动端 TUN**：NSGo 暂无 VpnService / NetworkExtension 桥接，移动端以本地混合代理端口工作（TUN 开关只在桌面显示）；要在手机上做系统级 VPN 需要给 NSGo 增加原生 VPN 扩展。
 - **系统代理**：NSGo 没有系统代理 API，未实现。
-- **MITM / Tailscale / 脚本**：FlClash 的 MITM 抓包、Tailscale 与 JavaScript 规则脚本来自其 Concord 核心分支，上游 mihomo 无对应能力，未移植；自定义规则通过规则编辑器与 Override YAML 实现。
+- **MITM / 脚本**：FlClash 的 MITM 抓包与 JavaScript 规则脚本来自其 Concord 核心分支，上游 mihomo 无对应能力，未移植；自定义规则通过规则编辑器与 Override YAML 实现。
+- **Tailscale**：用 mihomo 自带的 `tailscale` 出站（`metacubex/tailscale` 的 tsnet，用户态 gvisor 网络栈，需要 `with_gvisor` build tag，已写进 `nsgo.yaml` 的 `build.tags`），由 Settings → Tailscale 注入配置，不依赖 Concord 分支。
 - **延迟测试**：逐节点调用 `/proxies/{name}/delay`，限并发 6，结果取控制器 `history` 最后一条。
 - **配置写入**：应用设置（端口/模式/日志级别/IPv6/allow-lan/控制器地址+secret）在每次应用 profile 时覆盖写入（`internal/engine/config.go`）。
 
 ## 测试
 
 - `internal/clash`：httptest 模拟控制器，覆盖全部 REST 端点与流式解码。
-- `engine_test.go`：真实内嵌 mihomo 启动、应用含 Selector 分组的 profile、切节点、切模式、延迟测试、配置合并、profile 存储。
-- `ui_flow_test.go`：无窗口驱动整个 App —— 启动后核心 Running、切 Global 模式生效、Proxies 页选节点、通过对话框从本地 HTTP 服务器添加订阅并激活。
+- `engine_test.go`：真实内嵌 mihomo 启动、应用含 Selector 分组的 profile、切节点、切模式、延迟测试、配置合并、profile 存储；Tailscale 注入（`tsnet` 出站、`Tailscale` 分组、三条分网规则、`ts://tsnet` MagicDNS 策略、与 profile 重名时自动加后缀）以及内核能否加载该出站。
+- `ui_flow_test.go`：无窗口驱动整个 App —— 启动后核心 Running、切 Global 模式生效、Proxies 页选节点、通过对话框从本地 HTTP 服务器添加订阅并激活；Tailscale 设置页开关后代理页出现 `Tailscale` 分组与 `tsnet` 节点。
+- 需要 `with_gvisor` 的两个 Tailscale 测试在无该 tag 的 `go test ./...` 下自动跳过（用 `nsgo test` 或 `go test -tags with_gvisor ./...` 会真跑）。
 
 
 ## UI/UX 与移动端适配

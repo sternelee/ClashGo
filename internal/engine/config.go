@@ -143,6 +143,8 @@ func MergeConfig(profileYAML []byte, opts Options, controllerAddr, secret string
 		doc["proxies"] = []any{}
 	}
 
+	injectTailscale(doc, opts)
+
 	out, err := yaml.Marshal(doc)
 	if err != nil {
 		return nil, fmt.Errorf("encode merged config: %w", err)
@@ -171,4 +173,115 @@ func (o Options) TestURLOr(url string) string {
 		return o.TestURL
 	}
 	return "http://www.gstatic.com/generate_204"
+}
+
+// The names the injected tailnet takes: a tsnet outbound node and the selector
+// group that carries it. No spaces, because the node's name also spells the
+// ts:// DNS server. A profile already using one of them gets a numbered suffix.
+const (
+	TailscaleNodeName  = "tsnet"
+	TailscaleGroupName = "Tailscale"
+)
+
+// injectTailscale adds the tailnet to a merged config: a tailscale outbound
+// (tsnet in userspace, so it runs beside the app's VPN), a selector group to
+// pick it, and the rules that send tailnet traffic to that group. With DNS on
+// it also points ts.net at the node, so MagicDNS names resolve.
+func injectTailscale(doc map[string]any, opts Options) {
+	if !opts.TailscaleEnable {
+		return
+	}
+	nodeName, groupName := tailscaleNames(doc)
+
+	node := map[string]any{"name": nodeName, "type": "tailscale", "udp": opts.TailscaleUDP}
+	if v := strings.TrimSpace(opts.TailscaleHostname); v != "" {
+		node["hostname"] = v
+	}
+	if v := strings.TrimSpace(opts.TailscaleAuthKey); v != "" {
+		node["auth-key"] = v
+	}
+	if v := strings.TrimSpace(opts.TailscaleControlURL); v != "" {
+		node["control-url"] = v
+	}
+	if v := strings.TrimSpace(opts.TailscaleExitNode); v != "" {
+		node["exit-node"] = v
+	}
+	if opts.TailscaleAcceptRoutes {
+		node["accept-routes"] = true
+	}
+	if opts.TailscaleEphemeral {
+		node["ephemeral"] = true
+	}
+	if tags := splitServers(opts.TailscaleTags); len(tags) > 0 {
+		node["advertise-tags"] = tags
+	}
+	// The state dir lives under the core's home; tsnet keeps its node key
+	// and prefs there so the node survives restarts.
+	node["state-dir"] = "tailscale"
+
+	doc["proxies"] = append(listOf(doc, "proxies"), node)
+	doc["proxy-groups"] = append(listOf(doc, "proxy-groups"), map[string]any{
+		"name": groupName, "type": "select",
+		"proxies": []any{nodeName, "DIRECT"},
+	})
+
+	if opts.TailscaleRoute {
+		tailnet := []any{
+			"DOMAIN-SUFFIX,ts.net," + groupName,
+			"IP-CIDR,100.64.0.0/10," + groupName + ",no-resolve",
+			"IP-CIDR6,fd7a:115c:a1e0::/48," + groupName + ",no-resolve",
+		}
+		doc["rules"] = append(tailnet, listOf(doc, "rules")...)
+	}
+
+	if opts.DNSEnable {
+		dns, _ := doc["dns"].(map[string]any)
+		if dns == nil {
+			dns = map[string]any{}
+			doc["dns"] = dns
+		}
+		policy, _ := dns["nameserver-policy"].(map[string]any)
+		if policy == nil {
+			policy = map[string]any{}
+			dns["nameserver-policy"] = policy
+		}
+		for _, domain := range []string{"+.ts.net", "ts.net"} {
+			if _, ok := policy[domain]; !ok {
+				policy[domain] = "ts://" + nodeName
+			}
+		}
+	}
+}
+
+// tailscaleNames picks names for the tsnet node and its group that no proxy,
+// group or built-in already uses.
+func tailscaleNames(doc map[string]any) (node, group string) {
+	taken := map[string]bool{"DIRECT": true, "REJECT": true, "REJECT-DROP": true, "PASS": true, "COMPATIBLE": true, "GLOBAL": true}
+	for _, key := range []string{"proxies", "proxy-groups"} {
+		for _, item := range listOf(doc, key) {
+			if m, ok := item.(map[string]any); ok {
+				if name, ok := m["name"].(string); ok {
+					taken[name] = true
+				}
+			}
+		}
+	}
+	return uniqueName(TailscaleNodeName, taken), uniqueName(TailscaleGroupName, taken)
+}
+
+// uniqueName returns base, or base-2, base-3 … when base is already taken.
+func uniqueName(base string, taken map[string]bool) string {
+	name := base
+	for i := 2; taken[name]; i++ {
+		name = fmt.Sprintf("%s-%d", base, i)
+	}
+	return name
+}
+
+// listOf returns doc[key] as a list, or nil when the key is absent.
+func listOf(doc map[string]any, key string) []any {
+	if list, ok := doc[key].([]any); ok {
+		return list
+	}
+	return nil
 }
