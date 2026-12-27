@@ -58,10 +58,11 @@ func (a *App) rulesView(cx *core.Scope) core.Node {
 	})
 	return core.View{Style: core.Style{FlexGrow: 1}, Children: []core.Node{
 		core.View{Style: core.Style{Padding: core.Symmetric(4, 16)}, Children: []core.Node{
-			titleText(cx, a.t("Rules")),
-			mutedFunc(cx, func() string {
+			core.Text{ContentFunc: func() string {
 				return itoa(len(a.rules.Get())) + a.t("rules · evaluated top to bottom")
-			}),
+			}, StyleFunc: func() core.Style {
+				return core.Style{FontSize: 13, Color: colors.Muted()}
+			}},
 		}},
 		core.View{Style: core.Style{Padding: core.Symmetric(0, 16)}, Children: []core.Node{
 			ui.Input{Value: a.ruleQuery.Get, OnChange: a.ruleQuery.Set, Placeholder: a.t("Filter rules"),
@@ -120,8 +121,8 @@ func (a *App) rulesView(cx *core.Scope) core.Node {
 											StyleFunc: func() core.Style {
 												return core.Style{
 													Direction: core.Row, AlignItems: core.AlignCenter, Gap: 10,
-													Padding: core.Symmetric(8, 12), CornerRadius: 10,
-													Background: colors.Surface(), BorderWidth: 1, BorderColor: colors.Border(),
+													Padding: core.Symmetric(10, 12), CornerRadius: 12,
+													Background: colors.Surface(),
 												}
 											},
 											Children: []core.Node{

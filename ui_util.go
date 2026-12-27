@@ -158,11 +158,10 @@ func (a *App) noticeBanner(cx *core.Scope) core.Node {
 		When: func() bool { return a.notice.Get() != "" },
 		Then: func(cx *core.Scope) core.Node {
 			return core.View{StyleFunc: func() core.Style {
-				return core.Style{Background: colors.Surface(), CornerRadius: 10, Padding: core.All(12),
-					BorderWidth: 1, BorderColor: colors.Border()}
+				return core.Style{Background: colors.Surface(), CornerRadius: 16, Padding: core.All(14)}
 			}, Children: []core.Node{
 				core.Text{TestID: "notice-text", ContentFunc: a.notice.Get, StyleFunc: func() core.Style {
-					return core.Style{FontSize: 12, Color: colors.Text()}
+					return core.Style{FontSize: 13, Color: colors.Text()}
 				}},
 			}}
 		},

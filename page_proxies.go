@@ -277,13 +277,9 @@ func (a *App) groupView(cx *core.Scope, g string) core.Node {
 										Padding: core.Symmetric(12, 14), CornerRadius: 16,
 										BorderCurve: core.BorderCurveContinuous,
 										Background:  colors.Surface(),
-										Shadows: []core.BoxShadow{{
-											Offset: core.Point{X: 0, Y: 1}, Blur: 6, Color: core.RGBA(0x000000, 0.04),
-										}},
 									}
 									if selected {
 										s.Background = tint(colors.Accent(), 0.13)
-										s.Shadows = nil
 									}
 									return s
 								},

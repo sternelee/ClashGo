@@ -496,11 +496,10 @@ func (a *App) errorBanner(cx *core.Scope) core.Node {
 		When: func() bool { return a.errText.Get() != "" },
 		Then: func(cx *core.Scope) core.Node {
 			return core.View{StyleFunc: func() core.Style {
-				return core.Style{Background: colors.Surface(), CornerRadius: 10, Padding: core.All(12),
-					BorderWidth: 1, BorderColor: colors.Danger()}
+				return core.Style{Background: colors.Surface(), CornerRadius: 16, Padding: core.All(14)}
 			}, Children: []core.Node{
 				core.Text{TestID: "error-text", ContentFunc: a.errText.Get, StyleFunc: func() core.Style {
-					return core.Style{FontSize: 12, Color: colors.Danger()}
+					return core.Style{FontSize: 13, Color: colors.Danger()}
 				}},
 			}}
 		},

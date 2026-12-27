@@ -67,12 +67,11 @@ func (a *App) connectionsView(cx *core.Scope) core.Node {
 	return core.View{Style: core.Style{FlexGrow: 1}, Children: []core.Node{
 		core.View{Style: core.Style{Padding: core.Symmetric(4, 16)}, Children: []core.Node{
 			row(
-				core.View{Style: core.Style{FlexGrow: 1, Gap: 2}, Children: []core.Node{
-					titleText(cx, a.t("Connections")),
-					mutedFunc(cx, func() string {
-						s := snap()
-						return itoa(len(s.Connections)) + a.t("active · ↓ ") + formatBytes(s.DownloadTotal) + " · ↑ " + formatBytes(s.UploadTotal)
-					}),
+				core.Text{ContentFunc: func() string {
+					s := snap()
+					return itoa(len(s.Connections)) + a.t("active · ↓ ") + formatBytes(s.DownloadTotal) + " · ↑ " + formatBytes(s.UploadTotal)
+				}, StyleFunc: func() core.Style {
+					return core.Style{FlexGrow: 1, FontSize: 13, Color: colors.Muted()}
 				}},
 				ui.Button{
 					Text:     a.t("Close all"),
@@ -172,8 +171,8 @@ func (a *App) connectionsView(cx *core.Scope) core.Node {
 													StyleFunc: func() core.Style {
 														return core.Style{
 															Direction: core.Row, AlignItems: core.AlignCenter, Gap: 10,
-															Padding: core.Symmetric(10, 12), CornerRadius: 10,
-															Background: colors.Surface(), BorderWidth: 1, BorderColor: colors.Border(),
+															Padding: core.Symmetric(12, 14), CornerRadius: 16,
+															Background: colors.Surface(),
 														}
 													},
 													Children: []core.Node{
@@ -304,11 +303,10 @@ func (a *App) logsView(cx *core.Scope) core.Node {
 	return core.View{Style: core.Style{FlexGrow: 1}, Children: []core.Node{
 		core.View{Style: core.Style{Padding: core.Symmetric(4, 16)}, Children: []core.Node{
 			row(
-				core.View{Style: core.Style{FlexGrow: 1, Gap: 2}, Children: []core.Node{
-					titleText(cx, a.t("Logs")),
-					mutedFunc(cx, func() string {
-						return itoa(len(items())) + a.t(" lines · level ") + a.settings.Get().LogFilter
-					}),
+				core.Text{ContentFunc: func() string {
+					return itoa(len(items())) + a.t(" lines · level ") + a.settings.Get().LogFilter
+				}, StyleFunc: func() core.Style {
+					return core.Style{FlexGrow: 1, FontSize: 13, Color: colors.Muted()}
 				}},
 				ui.Button{
 					Text:    a.t("Save"),
@@ -372,7 +370,7 @@ func (a *App) logsView(cx *core.Scope) core.Node {
 									return core.Dynamic(func(cx *core.Scope) core.Node {
 										l := item()
 										return core.View{
-											Style: core.Style{Direction: core.Row, AlignItems: core.AlignStart, Gap: 8, Padding: core.Symmetric(6, 10), CornerRadius: 8, Background: colors.Surface()},
+											Style: core.Style{Direction: core.Row, AlignItems: core.AlignStart, Gap: 8, Padding: core.Symmetric(8, 12), CornerRadius: 12, Background: colors.Surface()},
 											Children: []core.Node{
 												core.Text{Content: l.At, StyleFunc: func() core.Style {
 													return core.Style{FontSize: 11, FontFamily: "monospace", Color: colors.Muted()}

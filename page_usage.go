@@ -20,7 +20,6 @@ func (a *App) usagePage(cx *core.Scope) []core.Node {
 			Style: core.Style{FlexGrow: 1},
 			Children: []core.Node{core.View{Style: core.Style{Padding: core.All(16), Gap: 14, PaddingEnv: core.EnvAll(core.EnvSafeArea)}, Children: []core.Node{
 				row(
-					titleText(cx, a.t("Traffic usage")),
 					ui.Spacer{},
 					ui.Button{Text: a.t("Export CSV"), Label: a.t("Export usage CSV"), Icon: lucide.Download,
 						Size: ui.SizeSmall, Variant: ui.ButtonSecondary, TestID: "usage-export", OnPress: a.exportUsage},
